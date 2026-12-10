@@ -7,7 +7,6 @@
 #include <sstream>
 #include <string>
 #include <thread>
-#include <Windows.h>
 
 using namespace std;
 
@@ -217,7 +216,6 @@ void render(int image_height, int image_width, int samples_per_pixel, int max_de
             pos[0] = (unsigned char)(256 * clamp(r, 0.0, 0.999));
             pos[1] = (unsigned char)(256 * clamp(g, 0.0, 0.999));
             pos[2] = (unsigned char)(256 * clamp(b, 0.0, 0.999));
-            Sleep(5);
         }
     }
 }
