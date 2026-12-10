@@ -3,6 +3,7 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <sstream>
 #include <string>
@@ -268,8 +269,30 @@ int main()
     std::thread *threadList;
     int threads;
 
-    std::cout << "Threads to use: ";
-    std::cin >> threads;
+    // Validate the thread count: 0, negative, and non-numeric input are
+    // rejected with an error and a re-prompt instead of crashing later on
+    // (image_width / threads divides by zero when threads is 0).
+    while (true)
+    {
+        std::cout << "Threads to use: ";
+        if (std::cin >> threads && threads > 0)
+        {
+            break;
+        }
+        if (std::cin.eof())
+        {
+            threads = static_cast<int>(std::thread::hardware_concurrency());
+            if (threads <= 0)
+            {
+                threads = 1;
+            }
+            std::cout << "No thread count given; using " << threads << " thread(s).\n";
+            break;
+        }
+        std::cin.clear();
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        std::cout << "Invalid thread count. Please enter a positive integer.\n";
+    }
 
     threadList = new std::thread[threads];
     int pixel_per_thread = (image_width / threads);
