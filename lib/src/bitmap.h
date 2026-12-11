@@ -74,6 +74,11 @@ char *createBitmapInfoHeader(int height, int width)
 
 void writeBitmapFile(ofstream &out, int width, int height)
 {
+	if (!out)
+	{
+		cerr << "Error: writeBitmapFile called with a stream that is not open.\n";
+		return;
+	}
 	char padding[3] = {0, 0, 0};
 	char color[3] = {0, 0, 0};
 	int paddingSize = (4 - (width * bytesPerPixel) % 4) % 4;
@@ -95,5 +100,9 @@ void writeBitmapFile(ofstream &out, int width, int height)
 			out.write(color, sizeof(color));
 		}
 		out.write(padding, paddingSize);
+	}
+	if (!out)
+	{
+		cerr << "Error: failed while writing bitmap data.\n";
 	}
 }

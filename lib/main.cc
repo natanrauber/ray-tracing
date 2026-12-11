@@ -222,6 +222,33 @@ void render(int image_height, int image_width, int samples_per_pixel, int max_de
     }
 }
 
+bool ensureOutputDirectory(const string &dir)
+{
+    DWORD attrs = GetFileAttributesA(dir.c_str());
+    if (attrs != INVALID_FILE_ATTRIBUTES)
+    {
+        if ((attrs & FILE_ATTRIBUTE_DIRECTORY) != 0)
+        {
+            return true;
+        }
+        std::cerr << "Error: '" << dir << "' exists but is not a directory.\n";
+        return false;
+    }
+    if (!CreateDirectoryA(dir.c_str(), nullptr))
+    {
+        if (GetLastError() == ERROR_ALREADY_EXISTS)
+        {
+            // Another process/thread created it in the meantime; verify it.
+            attrs = GetFileAttributesA(dir.c_str());
+            return attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0;
+        }
+        std::cerr << "Error: could not create output directory '" << dir
+                  << "' (GetLastError=" << GetLastError() << ").\n";
+        return false;
+    }
+    return true;
+}
+
 int main()
 {
 
@@ -263,6 +290,18 @@ int main()
     // Output image
     string imgPreffix = "images/image";
     string imgSuffix = ".bmp";
+
+    // Create the output directory if it is missing, and fail loudly if it
+    // cannot be created -- otherwise every rendered image would be silently
+    // discarded when the ofstream open below fails.
+    {
+        auto slash = imgPreffix.find('/');
+        string outputDir = slash == string::npos ? "." : imgPreffix.substr(0, slash);
+        if (!ensureOutputDirectory(outputDir))
+        {
+            return 1;
+        }
+    }
 
     // Render
     std::thread *threadList;
@@ -325,9 +364,25 @@ int main()
         /// print render time
         std::cout << " - render time: " << sumRenderTime.count() << "s\n";
 
-        ofstream outfile;
-        outfile.open(imgPreffix + to_string(c) + imgSuffix, ios::binary | ios::out);
+        string outPath = imgPreffix + to_string(c) + imgSuffix;
+        ofstream outfile(outPath, ios::binary | ios::out);
+        if (!outfile)
+        {
+            std::cerr << "Error: could not open output file '" << outPath << "' for writing.\n";
+            return 1;
+        }
         writeBitmapFile(outfile, image_width, image_height);
+        outfile.flush();
+        if (!outfile)
+        {
+            std::cerr << "Error: failed while writing output file '" << outPath << "'.\n";
+            return 1;
+        }
         outfile.close();
+        if (!outfile)
+        {
+            std::cerr << "Error: failed to close output file '" << outPath << "'.\n";
+            return 1;
+        }
     }
 }
