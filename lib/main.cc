@@ -1,5 +1,6 @@
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -49,6 +50,11 @@ color ray_color(const ray &r, const hittable &world, int depth)
 hittable_list readWorld(string fileName)
 {
     ifstream infile(fileName);
+    if (!infile)
+    {
+        std::cerr << "Error: could not open scene file '" << fileName << "'\n";
+        std::exit(1);
+    }
     hittable_list world;
     string myText;
     map<string, shared_ptr<material>> materialTypes;
@@ -72,55 +78,69 @@ hittable_list readWorld(string fileName)
     std::cout << "Reading scene file\n";
 
     /// for each line of file
+    int lineNumber = 0;
     while (getline(infile, myText))
     {
-        string text;
-        string geometry;
-        double arr[4];
-        string materialType;
-        int i = 0;
+        ++lineNumber;
         stringstream ss(myText);
+        string geometry;
 
-        /// for each word of line
-        while (ss.good() && i < 6)
+        /// skip blank lines and comments
+        if (!(ss >> geometry) || geometry[0] == '#')
         {
+            continue;
+        }
 
-            /// define geometry type
-            if (i == 0)
+        auto parseError = [&](const string &message) {
+            std::cerr << "Error: " << fileName << ":" << lineNumber << ": " << message << "\n";
+            std::exit(1);
+        };
+
+        if (geometry != "sphere")
+        {
+            parseError("unknown geometry '" + geometry + "' (expected 'sphere')");
+        }
+
+        /// define geometry size and position
+        double arr[4];
+        for (int i = 0; i < 4; ++i)
+        {
+            if (!(ss >> arr[i]) || !std::isfinite(arr[i]))
             {
-                ss >> text;
-
-                /// skip comments
-                if (text == "#")
-                {
-                    break;
-                }
-                else
-                {
-                    geometry = text;
-                }
+                parseError("expected 'sphere <x> <y> <z> <radius> <material>' with numeric position and radius");
             }
+        }
+        if (arr[3] <= 0)
+        {
+            parseError("sphere radius must be positive");
+        }
 
-            /// define geometry size and position
-            else if (i > 0 && i < 5)
-            {
-                ss >> arr[i - 1];
-            }
+        /// define geometry material
+        string materialType;
+        if (!(ss >> materialType))
+        {
+            parseError("missing material (expected material_diffuse, material_metal or material_glass)");
+        }
+        auto material = materialTypes.find(materialType);
+        if (material == materialTypes.end())
+        {
+            parseError("unknown material '" + materialType + "' (expected material_diffuse, material_metal or material_glass)");
+        }
 
-            /// define geometry material
-            else
-            {
-                ss >> materialType;
-            }
-
-            ++i;
+        string extra;
+        if ((ss >> extra) && extra[0] != '#')
+        {
+            parseError("unexpected extra token '" + extra + "'");
         }
 
         /// add geometry to list
-        if (geometry == "sphere")
-        {
-            world.add(make_shared<sphere>(point3(-arr[0], arr[1], arr[2]), arr[3], materialTypes.find(materialType)->second));
-        }
+        world.add(make_shared<sphere>(point3(-arr[0], arr[1], arr[2]), arr[3], material->second));
+    }
+
+    if (world.objects.empty())
+    {
+        std::cerr << "Error: scene file '" << fileName << "' contains no geometry\n";
+        std::exit(1);
     }
 
     return world;
